@@ -72,20 +72,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - Update README.md or relevant docs when adding features, new CLI commands, or changing architecture.
 - Include usage examples for new CLI commands.
 
-## Git & Commit Workflow
-
-After any code change or refactor you perform:
-- Always generate a concise, high-quality conventional commit message.
-- Follow Conventional Commits format: `<type>(<scope>): <description>`
-  - Types: feat, fix, refactor, docs, chore, test, style, perf, ci, build, etc.
-- Keep the subject line under 72 characters.
-- Include a short body if the change is complex (what + why).
-- Output the commit message clearly at the end of your response, e.g.:
-
-```commit
-fix(alerts): escalate cooldown on magnitude for crashes and spikes
-```
-
 ## Final Response Marker
 **Every time you have fully completed the entire user request, end your final response with exactly:**
 
