@@ -16,7 +16,12 @@ from src.db import hours_since_indicator_post, prune_old_readings, record_post
 from src.posting.context_explain import classify_post_skip
 from src.posting.decide import decide_tweet_type
 from src.posting.models import AlertTrigger
-from src.twitter_client import _is_transient_twitter_error, _twitter_error_detail, post_tweet
+from src.twitter_client import (
+    _is_cloudflare_challenge,
+    _is_transient_twitter_error,
+    _twitter_error_detail,
+    post_tweet,
+)
 
 
 def _alert(
@@ -309,6 +314,16 @@ class TwitterRetryTests(unittest.TestCase):
         self.assertTrue(_is_transient_twitter_error(e))
         self.assertFalse(_is_transient_twitter_error(Exc("forbidden")))
 
+        import tweepy
+
+        api_403 = tweepy.Forbidden(_forbidden_response())
+        self.assertFalse(_is_cloudflare_challenge(api_403))
+        self.assertFalse(_is_transient_twitter_error(api_403))
+
+        cf_403 = tweepy.Forbidden(_cloudflare_challenge_response())
+        self.assertTrue(_is_cloudflare_challenge(cf_403))
+        self.assertTrue(_is_transient_twitter_error(cf_403))
+
     @patch.dict(
         "os.environ",
         {
@@ -331,6 +346,32 @@ class TwitterRetryTests(unittest.TestCase):
         ]
         post_tweet("hello")
         self.assertEqual(client.create_tweet.call_count, 2)
+
+    @patch.dict(
+        "os.environ",
+        {
+            "DRY_RUN": "0",
+            "TWITTER_API_KEY": "k",
+            "TWITTER_API_SECRET": "s",
+            "TWITTER_ACCESS_TOKEN": "t",
+            "TWITTER_ACCESS_TOKEN_SECRET": "ts",
+        },
+    )
+    @patch("src.twitter_client.time.sleep")
+    @patch("src.twitter_client.tweepy.Client")
+    def test_cloudflare_403_retries_then_succeeds(
+        self, mock_client_cls: MagicMock, mock_sleep: MagicMock
+    ) -> None:
+        import tweepy
+
+        client = mock_client_cls.return_value
+        client.create_tweet.side_effect = [
+            tweepy.Forbidden(_cloudflare_challenge_response()),
+            None,
+        ]
+        post_tweet("hello")
+        self.assertEqual(client.create_tweet.call_count, 2)
+        mock_sleep.assert_called_once_with(1.0)
 
     def test_error_detail_includes_x_body(self) -> None:
         import tweepy
@@ -444,6 +485,26 @@ def _forbidden_response() -> object:
                 "type": "about:blank",
                 "status": 403,
             }
+
+    return Response()
+
+
+def _cloudflare_challenge_response() -> object:
+    import requests
+
+    class Response:
+        status_code = 403
+        reason = "Forbidden"
+        headers = {}
+        text = (
+            '<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title>'
+            '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'
+            '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>'
+            '<div id="cf-challenge">Enable JavaScript and cookies to continue</div>'
+        )
+
+        def json(self) -> dict:
+            raise requests.JSONDecodeError("Expecting value", self.text, 0)
 
     return Response()
 

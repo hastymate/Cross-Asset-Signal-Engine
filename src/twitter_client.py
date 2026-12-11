@@ -150,8 +150,34 @@ def _twitter_error_detail(exc: Exception) -> str:
     return " ".join(parts) if parts else str(exc)
 
 
+def _response_body_text(exc: Exception) -> str:
+    response = getattr(exc, "response", None)
+    if response is None:
+        return str(exc)
+    text = getattr(response, "text", None)
+    if text:
+        return str(text)
+    return str(exc)
+
+
+def _is_cloudflare_challenge(exc: Exception) -> bool:
+    """True when X/Cloudflare returned a bot-challenge HTML page instead of an API body."""
+    blob = _response_body_text(exc).lower()
+    markers = (
+        "just a moment",
+        "__cf_chl",
+        "cf-challenge",
+        "challenge-platform",
+        "enable javascript and cookies to continue",
+    )
+    return any(marker in blob for marker in markers)
+
+
 def _is_transient_twitter_error(exc: Exception) -> bool:
     if _status_code(exc) in (429, 500, 502, 503, 504):
+        return True
+    # Shared GHA IPs can get intermittent Cloudflare HTML 403s on api.twitter.com.
+    if _is_cloudflare_challenge(exc):
         return True
     msg = str(exc).lower()
     return "rate limit" in msg or "over capacity" in msg or "timeout" in msg
