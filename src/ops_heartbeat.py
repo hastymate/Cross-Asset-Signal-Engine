@@ -75,7 +75,7 @@ def push_ops_heartbeat(
         ),
         "details": details,
         "links": {
-            "actions": "https://github.com/gliu-nova/Cross-Asset-Signal-Engine/actions",
+            "actions": "https://github.com/hastymate/Cross-Asset-Signal-Engine/actions",
         },
     }
 

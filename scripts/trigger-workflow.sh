@@ -3,7 +3,7 @@
 # Used by external schedulers (cron-job.org) and for manual smoke tests.
 set -euo pipefail
 
-REPO="${GITHUB_REPOSITORY:-gliu-nova/Cross-Asset-Signal-Engine}"
+REPO="${GITHUB_REPOSITORY:-hastymate/Cross-Asset-Signal-Engine}"
 WORKFLOW_ID="${WORKFLOW_ID:-299012131}"
 REF="${WORKFLOW_REF:-main}"
 SOURCE="${WORKFLOW_SOURCE:-external-cron}"
